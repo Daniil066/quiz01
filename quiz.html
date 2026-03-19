@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quiz — Игры и Технологии</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f0f1a;
+    --card: #1a1a2e;
+    --accent: #6c63ff;
+    --accent2: #00d4aa;
+    --wrong: #ff4d6d;
+    --text: #eeeeff;
+    --muted: rgba(238,238,255,0.5);
+    --border: rgba(108,99,255,0.25);
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .stars {
+    position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  }
+  .star {
+    position: absolute; width: 2px; height: 2px;
+    background: #fff; border-radius: 50%; opacity: 0;
+    animation: twinkle var(--d) var(--delay) infinite;
+  }
+  @keyframes twinkle {
+    0%,100% { opacity: 0; } 50% { opacity: var(--op); }
+  }
+
+  .app {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 620px;
+  }
+
+  /* ── SCREEN ── */
+  .screen { display: none; }
+  .screen.active { display: block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  /* ── START ── */
+  .start-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 40px;
+    text-align: center;
+  }
+  .start-icon { font-size: 64px; margin-bottom: 20px; display: block; }
+  .start-card h1 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+  .start-card h1 span { color: var(--accent); }
+  .start-card p { color: var(--muted); margin-bottom: 32px; line-height: 1.6; }
+  .meta { display: flex; justify-content: center; gap: 24px; margin-bottom: 36px; }
+  .meta-item {
+    background: rgba(108,99,255,0.1);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .meta-item strong { display: block; font-size: 22px; color: var(--text); font-weight: 700; }
+
+  /* ── QUIZ ── */
+  .quiz-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .q-counter { font-size: 13px; color: var(--muted); }
+  .q-counter span { color: var(--text); font-weight: 600; }
+  .score-badge {
+    background: rgba(0,212,170,0.15);
+    border: 1px solid rgba(0,212,170,0.3);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 13px;
+    color: var(--accent2);
+    font-weight: 600;
+  }
+
+  .progress-bar {
+    width: 100%; height: 4px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 2px; margin-bottom: 28px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; background: var(--accent);
+    border-radius: 2px; transition: width 0.4s ease;
+  }
+
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 16px;
+  }
+  .q-number { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+  .q-text { font-size: 18px; font-weight: 600; line-height: 1.5; }
+
+  .answers { display: flex; flex-direction: column; gap: 10px; }
+  .answer-btn {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    color: var(--text);
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.18s ease;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .answer-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: rgba(108,99,255,0.1);
+    transform: translateX(4px);
+  }
+  .answer-btn .letter {
+    min-width: 28px; height: 28px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    transition: all 0.18s;
+  }
+  .answer-btn.correct {
+    border-color: var(--accent2);
+    background: rgba(0,212,170,0.12);
+  }
+  .answer-btn.correct .letter { background: var(--accent2); color: #000; border-color: var(--accent2); }
+  .answer-btn.wrong {
+    border-color: var(--wrong);
+    background: rgba(255,77,109,0.1);
+  }
+  .answer-btn.wrong .letter { background: var(--wrong); color: #fff; border-color: var(--wrong); }
+  .answer-btn:disabled { cursor: default; }
+
+  .feedback {
+    min-height: 36px;
+    font-size: 13px;
+    color: var(--muted);
+    padding: 8px 0 0;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feedback.show { opacity: 1; }
+  .feedback.ok { color: var(--accent2); }
+  .feedback.fail { color: var(--wrong); }
+
+  /* ── RESULT ── */
+  .result-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 40px;
+    text-align: center;
+  }
+  .result-emoji { font-size: 64px; margin-bottom: 20px; display: block; }
+  .result-card h2 { font-size: 26px; font-weight: 700; margin-bottom: 8px; }
+  .result-score {
+    font-size: 56px; font-weight: 700;
+    color: var(--accent); margin: 20px 0 8px;
+    line-height: 1;
+  }
+  .result-score span { font-size: 24px; color: var(--muted); font-weight: 400; }
+  .result-label { color: var(--muted); margin-bottom: 32px; font-size: 15px; }
+
+  .result-stats {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px; margin-bottom: 36px;
+  }
+  .stat {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 10px;
+  }
+  .stat strong { display: block; font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .stat span { font-size: 12px; color: var(--muted); }
+  .stat.s-correct strong { color: var(--accent2); }
+  .stat.s-wrong strong { color: var(--wrong); }
+  .stat.s-pct strong { color: var(--accent); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-block; padding: 14px 36px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: 10px;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; transition: all 0.18s;
+    width: 100%;
+  }
+  .btn:hover { background: #5a52e0; transform: translateY(-2px); }
+  .btn-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    margin-top: 10px;
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--text); background: rgba(108,99,255,0.08); transform: none; }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<div class="app">
+
+  <!-- START -->
+  <div class="screen active" id="screen-start">
+    <div class="start-card">
+      <span class="start-icon">🎮</span>
+      <h1>Игры и <span>Технологии</span></h1>
+      <p>Проверь свои знания о видеоиграх, гаджетах и IT.<br/>15 вопросов — угадаешь все?</p>
+      <div class="meta">
+        <div class="meta-item"><strong>15</strong>вопросов</div>
+        <div class="meta-item"><strong>4</strong>варианта</div>
+        <div class="meta-item"><strong>∞</strong>попыток</div>
+      </div>
+      <button class="btn" onclick="startQuiz()">Начать игру →</button>
+    </div>
+  </div>
+
+  <!-- QUIZ -->
+  <div class="screen" id="screen-quiz">
+    <div class="quiz-header">
+      <div class="q-counter">Вопрос <span id="q-num">1</span> из 15</div>
+      <div class="score-badge">⭐ <span id="score-live">0</span></div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress"></div></div>
+    <div class="question-card">
+      <div class="q-number" id="q-tag">Вопрос 1</div>
+      <div class="q-text" id="q-text"></div>
+    </div>
+    <div class="answers" id="answers"></div>
+    <div class="feedback" id="feedback"></div>
+  </div>
+
+  <!-- RESULT -->
+  <div class="screen" id="screen-result">
+    <div class="result-card">
+      <span class="result-emoji" id="res-emoji">🏆</span>
+      <h2 id="res-title">Результат</h2>
+      <div class="result-score" id="res-score">0 <span>/ 15</span></div>
+      <div class="result-label" id="res-label"></div>
+      <div class="result-stats">
+        <div class="stat s-correct"><strong id="r-correct">0</strong><span>правильно</span></div>
+        <div class="stat s-wrong"><strong id="r-wrong">0</strong><span>ошибок</span></div>
+        <div class="stat s-pct"><strong id="r-pct">0%</strong><span>точность</span></div>
+      </div>
+      <button class="btn" onclick="restartQuiz()">Играть снова</button>
+      <button class="btn btn-outline" onclick="showStart()">На главную</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const QUESTIONS = [
+  { q: "Какая компания разработала игровую консоль PlayStation?", answers: ["Sony", "Microsoft", "Nintendo", "Sega"], correct: 0 },
+  { q: "В каком году была выпущена первая игра Minecraft?", answers: ["2007", "2009", "2011", "2013"], correct: 1 },
+  { q: "Как называется персонаж-водопроводчик из игр Nintendo?", answers: ["Луиджи", "Марио", "Тоад", "Варио"], correct: 1 },
+  { q: "Что означает аббревиатура GPU?", answers: ["General Processing Unit", "Graphics Processing Unit", "Global Power Unit", "Game Play Unit"], correct: 1 },
+  { q: "Какая игра держит рекорд по продажам среди всех игр в истории?", answers: ["GTA V", "Tetris", "Minecraft", "PUBG"], correct: 2 },
+  { q: "Кто основал компанию Apple?", answers: ["Билл Гейтс", "Стив Джобс", "Илон Маск", "Марк Цукерберг"], correct: 1 },
+  { q: "Какой язык программирования используется в основном для веб-страниц?", answers: ["Python", "Java", "JavaScript", "C++"], correct: 2 },
+  { q: "В какой игре игроки строят и выживают в пиксельном мире?", answers: ["Roblox", "Fortnite", "Minecraft", "Terraria"], correct: 2 },
+  { q: "Что такое RAM в компьютере?", answers: ["Жёсткий диск", "Оперативная память", "Видеокарта", "Процессор"], correct: 1 },
+  { q: "Какая компания сделала консоль Xbox?", answers: ["Sony", "Nintendo", "Microsoft", "Valve"], correct: 2 },
+  { q: "Как называется главный герой серии игр The Legend of Zelda?", answers: ["Зельда", "Линк", "Ганон", "Нави"], correct: 1 },
+  { q: "Что означает слово 'pixel'?", answers: ["Пиксель — точка цвета на экране", "Единица звука", "Тип процессора", "Формат файла"], correct: 0 },
+  { q: "Какая игра популяризировала жанр Battle Royale?", answers: ["Call of Duty", "PUBG", "Apex Legends", "Fortnite"], correct: 1 },
+  { q: "Что такое Wi-Fi?", answers: ["Проводной интернет", "Беспроводная сеть передачи данных", "Вид антивируса", "Тип процессора"], correct: 1 },
+  { q: "В каком году был основан YouTube?", answers: ["2003", "2004", "2005", "2006"], correct: 2 },
+];
+
+const LETTERS = ['A','B','C','D'];
+let current = 0, score = 0, answered = false;
+let shuffled = [];
+
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz() {
+  shuffled = shuffle(QUESTIONS);
+  current = 0; score = 0;
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  answered = false;
+  const q = shuffled[current];
+  const total = shuffled.length;
+
+  document.getElementById('q-num').textContent = current + 1;
+  document.getElementById('q-tag').textContent = `Вопрос ${current + 1}`;
+  document.getElementById('q-text').textContent = q.q;
+  document.getElementById('score-live').textContent = score;
+  document.getElementById('progress').style.width = ((current / total) * 100) + '%';
+
+  const fb = document.getElementById('feedback');
+  fb.textContent = ''; fb.className = 'feedback';
+
+  const container = document.getElementById('answers');
+  container.innerHTML = '';
+
+  // shuffle answer order
+  const indices = shuffle([0,1,2,3]);
+  indices.forEach((origIdx, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'answer-btn';
+    btn.innerHTML = `<span class="letter">${LETTERS[i]}</span> ${q.answers[origIdx]}`;
+    btn.onclick = () => selectAnswer(origIdx === q.correct, btn, origIdx === q.correct);
+    container.appendChild(btn);
+    // store original index for correct highlighting
+    btn.dataset.orig = origIdx;
+  });
+}
+
+function selectAnswer(isCorrect, clickedBtn, _) {
+  if (answered) return;
+  answered = true;
+
+  const q = shuffled[current];
+  const buttons = document.querySelectorAll('.answer-btn');
+  const fb = document.getElementById('feedback');
+
+  buttons.forEach(btn => {
+    btn.disabled = true;
+    if (+btn.dataset.orig === q.correct) btn.classList.add('correct');
+  });
+
+  if (isCorrect) {
+    score++;
+    fb.textContent = '✓ Правильно!';
+    fb.className = 'feedback show ok';
+  } else {
+    clickedBtn.classList.add('wrong');
+    fb.textContent = '✗ Неверно — правильный ответ выделен зелёным';
+    fb.className = 'feedback show fail';
+  }
+
+  document.getElementById('score-live').textContent = score;
+
+  setTimeout(() => {
+    current++;
+    if (current >= shuffled.length) showResult();
+    else renderQuestion();
+  }, 1200);
+}
+
+function showResult() {
+  const total = shuffled.length;
+  const pct = Math.round((score / total) * 100);
+  const wrong = total - score;
+
+  let emoji = '😢', title = 'Можно лучше!', label = 'Не сдавайся, попробуй ещё раз!';
+  if (pct >= 90) { emoji = '🏆'; title = 'Мастер технологий!'; label = 'Невероятный результат — ты настоящий эксперт!'; }
+  else if (pct >= 70) { emoji = '🎯'; title = 'Отличный результат!'; label = 'Ты хорошо разбираешься в играх и технологиях!'; }
+  else if (pct >= 50) { emoji = '👍'; title = 'Неплохо!'; label = 'Больше половины правильно — есть потенциал!'; }
+
+  document.getElementById('res-emoji').textContent = emoji;
+  document.getElementById('res-title').textContent = title;
+  document.getElementById('res-score').innerHTML = `${score} <span>/ ${total}</span>`;
+  document.getElementById('res-label').textContent = label;
+  document.getElementById('r-correct').textContent = score;
+  document.getElementById('r-wrong').textContent = wrong;
+  document.getElementById('r-pct').textContent = pct + '%';
+
+  showScreen('screen-result');
+}
+
+function restartQuiz() { startQuiz(); }
+function showStart() { showScreen('screen-start'); }
+
+// Generate stars
+(function() {
+  const container = document.getElementById('stars');
+  for (let i = 0; i < 80; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    s.style.cssText = `
+      left:${Math.random()*100}%;
+      top:${Math.random()*100}%;
+      --d:${2+Math.random()*4}s;
+      --delay:${Math.random()*4}s;
+      --op:${0.3+Math.random()*0.5};
+    `;
+    container.appendChild(s);
+  }
+})();
+</script>
+</body>
+</html>
